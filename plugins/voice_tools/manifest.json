@@ -1,0 +1,8 @@
+{
+    "name": "Voice Tools",
+    "version": "0.1.0",
+    "author": "JARVIS Project",
+    "description": "Exposes Voice speech synthesis as a Tool for the Workflow Engine.",
+    "entry_point": "plugin.py",
+    "permissions": []
+}

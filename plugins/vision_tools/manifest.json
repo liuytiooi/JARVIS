@@ -1,0 +1,8 @@
+{
+    "name": "Vision Tools",
+    "version": "0.1.0",
+    "author": "JARVIS Project",
+    "description": "Exposes cursor tracking and one-frame camera capture to the Workflow Engine.",
+    "entry_point": "plugin.py",
+    "permissions": []
+}

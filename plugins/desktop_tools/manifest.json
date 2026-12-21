@@ -1,0 +1,8 @@
+{
+    "name": "Desktop Tools",
+    "version": "0.1.0",
+    "author": "JARVIS Project",
+    "description": "Exposes Desktop notifications as a Tool for the Workflow Engine.",
+    "entry_point": "plugin.py",
+    "permissions": []
+}

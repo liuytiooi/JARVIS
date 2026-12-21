@@ -1,0 +1,21 @@
+# Environment variables
+.env
+.claude/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+.venv/
+
+# VS Code (선택)
+.vscode/settings.json
+
+# Runtime data (Core Engine)
+logs/
+config.json
+.pytest_cache/
+
+# Runtime data (Memory)
+data/

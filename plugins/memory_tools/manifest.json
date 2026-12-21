@@ -1,0 +1,8 @@
+{
+    "name": "Memory Tools",
+    "version": "0.1.0",
+    "author": "JARVIS Project",
+    "description": "Exposes Memory remember/recall as Tools for the Workflow Engine.",
+    "entry_point": "plugin.py",
+    "permissions": []
+}

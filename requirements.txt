@@ -1,0 +1,11 @@
+python-dotenv>=1.0
+pytest>=7.4
+pywin32>=306
+# Pinned: opencv-python 4.x fails to import on this Python 3.14 install
+# (DLL load failure); 5.0.0.93 is the version actually confirmed working
+# here. 5.x also dropped the bundled Haar cascade (see vision/ -- face
+# detection was deferred for that reason), so don't casually bump this.
+opencv-python==5.0.0.93
+pygrabber>=0.2
+Pillow>=10.0
+sounddevice>=0.5.6
