@@ -8,6 +8,40 @@ Author: JARVIS Project
 
 # Automation System
 
+## Implementation Status (v0.1.x)
+
+The first time-trigger slice is implemented: session-only one-shot reminders
+can be scheduled with `remind 10m|title|message`, listed with `reminders`,
+and cancelled with `cancel reminder ID`. Supported countdown units are
+seconds (`s`), minutes (`m`), and hours (`h`). When a reminder is due, the
+main thread routes it through the existing Workflow desktop notification
+path. Reminders are cancelled when JARVIS exits; persistence and recurring
+schedule support are not implemented yet.
+
+Session-only event rules can also be added with
+`on event EventType|title|message`, listed with `event automations`, and
+removed with `remove event ID`. When that exact Core event occurs, the main
+thread displays a desktop notification. Event rules are not persisted and
+are cleared on application exit.
+
+Behavior-triggered idle rules can be added with
+`when idle 5m|title|message`, listed with `idle automations`, and removed with
+`remove idle ID`. Each rule fires once after the selected period without CLI
+or recognized voice activity. New user activity rearms the rule. Idle rules
+are in-memory and are cleared on application exit.
+
+Named workflow profiles can be saved with
+`profile save name|command one;command two`, listed with `profile list`,
+executed with `profile run name`, and removed with `profile delete name`.
+Profiles run their commands sequentially and stop after the first workflow
+failure. They are session-only and limited to 20 commands. Profiles cannot
+nest or change automation rules.
+
+Smart Suggestions currently offers a profile-save hint after the same
+non-sensitive command is entered three times in the session. It stores only a
+short command fingerprint in memory, skips AI prompts and memory commands, and
+does not execute actions on its own.
+
 > "The best automation is the one you barely notice."
 
 ---

@@ -16,7 +16,13 @@ v0.1.x (unreleased)
 
 Project Status
 
-Foundation and Desktop are implemented. Voice and Vision groundwork is implemented; AI Router first slice is implemented. Voice and Vision hardware integration is paused until the user has a webcam.
+Foundation and Desktop are implemented. Voice and Vision are partially implemented; hardware validation is paused until a webcam is available. AI Router capabilities and Automation groundwork are implemented. Time Hacker now has Focus Session and App Detection groundwork.
+
+Overall implementation estimate: **51%**. This is an equal-weight average of
+Phases 1–11 (Phase 0 is documentation planning): Foundation 100%, Desktop
+100%, Voice 75%, Vision 50%, Orb 0%, AI Collaboration 100%, Automation 100%,
+Time Hacker 33%, and Phases 9–11 0%. Partial-phase percentages are rough implementation
+estimates; they do not measure polish or real-device validation.
 
 ---
 
@@ -79,7 +85,7 @@ Foundation ??Core ??Memory ??Workflow ??Plugin ??Desktop ??Voice ??Vision ??Orb 
 
 Status
 
-??Planned
+Complete (implementation and unit tests)
 
 Goal
 
@@ -106,7 +112,7 @@ A stable platform capable of running modular components.
 
 Status
 
-??Planned
+Complete (implementation and unit tests)
 
 Goal
 
@@ -134,7 +140,7 @@ JARVIS becomes an active desktop assistant.
 
 Status
 
-??Planned
+In Progress (about 75%; groundwork implemented, device integration still needs validation)
 
 Goal
 
@@ -159,7 +165,7 @@ Hands-free interaction.
 
 Status
 
-??Planned
+In Progress (about 50%; capture and controller groundwork implemented, webcam and detector pending)
 
 Goal
 
@@ -186,7 +192,7 @@ JARVIS can observe and reason about visual information.
 
 Status
 
-??Planned
+Planned
 
 Goal
 
@@ -242,7 +248,7 @@ The user benefits from multiple AI models without managing them individually.
 
 Status
 
-??Planned
+In Progress (6/6 capabilities implemented, 100%; field validation remains)
 
 Goal
 
@@ -267,7 +273,7 @@ Repetitive work is reduced without reducing user control.
 
 Status
 
-??Planned
+In Progress (3/9 features implemented, about 33%)
 
 Goal
 
@@ -283,6 +289,7 @@ Features
 - Delay System
 - Habit Analysis
 - Attention Statistics
+- Focus Session
 
 Result
 

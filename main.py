@@ -1,16 +1,28 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
 
 from ai_router import create_router
 from ai_router.planner import AIRoutedPlanner
+from automation import (
+    AutomationProfiles,
+    DistractionDetector,
+    EventAutomation,
+    EventRule,
+    IdleAutomation,
+    Reminder,
+    ReminderScheduler,
+    SmartSuggestionEngine,
+)
 from core import Core, Event, SystemState
 from desktop import DesktopModule
 from memory import MemoryModule
 from plugins import PluginManager
 from tools import ToolManager
+from time_hacker import ActiveWindowMonitor, FocusSessionManager
 from vision import CameraUnavailable, NullCameraProvider, VisionModule
 from vision.providers import OpenCvCameraProvider
 from voice import (
@@ -97,9 +109,32 @@ def main() -> None:
     workflow = WorkflowEngine(core, planner)
     core.register_module("workflow", workflow)
 
+    reminder_events: Queue[Reminder] = Queue()
+    reminder_scheduler = ReminderScheduler()
+    event_rule_events: Queue[EventRule] = Queue()
+    event_automation = EventAutomation(core, event_rule_events)
+    idle_automation = IdleAutomation()
+    automation_profiles = AutomationProfiles()
+    smart_suggestions = SmartSuggestionEngine()
+    focus_sessions = FocusSessionManager()
+    active_window_monitor = ActiveWindowMonitor(desktop.get_active_window)
+    distraction_keywords = config.get(
+        "time_hacker_distraction_keywords",
+        ["youtube shorts", "tiktok", "instagram reels"],
+    )
+    if isinstance(distraction_keywords, str):
+        distraction_keywords = [distraction_keywords]
+    distraction_detector = DistractionDetector(tuple(distraction_keywords))
+
     print(
         "JARVIS Core v0.1 -- type a message, 'remember key=value', 'recall key', "
         "'notify title|message', 'say text', 'ask public ...', 'ask private ...', 'ask council ...', "
+        "'remind 10m|title|message', 'reminders', 'cancel reminder ID', "
+        "'on event EventType|title|message', 'event automations', 'remove event ID', "
+        "'when idle 5m|title|message', 'idle automations', 'remove idle ID', "
+        "'profile save name|command;command', 'profile list', 'profile run name', 'profile delete name', "
+        "'focus start 25m|goal', 'focus status', 'focus end', "
+        "'focus app', "
         "'voice', 'wake', 'clap', 'camera', 'cursor', 'devices', or 'quit'."
     )
     commands: Queue[str | None] = Queue()
@@ -125,6 +160,65 @@ def main() -> None:
     pending_voice = None
     try:
         while True:
+            window_change = active_window_monitor.poll()
+            if window_change is not None:
+                core.publish(
+                    Event(
+                        type="ActiveWindowChanged",
+                        source="time_hacker",
+                        payload={
+                            "previous_title": window_change.previous_title,
+                            "title": window_change.current_title,
+                        },
+                    )
+                )
+
+            matched_keyword = distraction_detector.check(
+                active_window_monitor.current_title,
+                focus_active=focus_sessions.active is not None,
+            )
+            if matched_keyword is not None:
+                core.publish(
+                    Event(
+                        type="PotentialDistractionDetected",
+                        source="time_hacker",
+                        payload={"keyword": matched_keyword},
+                    )
+                )
+                desktop.notify(
+                    "Possible distraction",
+                    "You're in a focus session. Continue or end it with 'focus end'.",
+                )
+
+            ended_session = focus_sessions.poll()
+            if ended_session is not None:
+                desktop.notify("Focus session complete", ended_session.goal or "Your focus timer ended.")
+                print("(focus session complete)")
+
+            for idle_rule in idle_automation.poll():
+                desktop.notify(idle_rule.title, idle_rule.message)
+                print(f"(idle automation {idle_rule.id}) notified: {idle_rule.title}")
+
+            try:
+                due_reminder = reminder_events.get_nowait()
+            except Empty:
+                pass
+            else:
+                reminder_result = workflow.run(
+                    f"notify {due_reminder.title}|{due_reminder.message}"
+                )
+                for item in reminder_result.results:
+                    if item is not None:
+                        print(f"(reminder {due_reminder.id}) {item}")
+
+            try:
+                due_rule = event_rule_events.get_nowait()
+            except Empty:
+                pass
+            else:
+                desktop.notify(due_rule.title, due_rule.message)
+                print(f"(event automation {due_rule.id}) notified: {due_rule.title}")
+
             if pending_voice is not None:
                 desktop.process_events()
                 if not pending_voice.done():
@@ -143,6 +237,7 @@ def main() -> None:
                 pending_voice = None
                 core.set_state(SystemState.LISTENING)
                 core.publish(Event(type="UserRequested", source="voice", payload={"text": line}))
+                idle_automation.record_activity()
             else:
                 try:
                     clap_events.get_nowait()
@@ -172,8 +267,182 @@ def main() -> None:
 
                 if not line:
                     continue
+                idle_automation.record_activity()
                 if line.lower() in {"quit", "exit"}:
                     break
+
+                if line.lower() == "reminders":
+                    active = reminder_scheduler.list_reminders()
+                    if not active:
+                        print("(no active reminders)")
+                    for reminder in active:
+                        due_in = max(0, int((reminder.due_at - datetime.now()).total_seconds()))
+                        print(f"{reminder.id}: {reminder.title} (in {due_in}s)")
+                    continue
+
+                if line.lower().startswith("cancel reminder "):
+                    reminder_id = line[len("cancel reminder "):].strip()
+                    print("(reminder cancelled)" if reminder_scheduler.cancel(reminder_id)
+                          else "(reminder not found)")
+                    continue
+
+                if line.lower().startswith("remind "):
+                    timing, separator, content = line[len("remind "):].partition("|")
+                    title, second_separator, message = content.partition("|")
+                    timing = timing.strip().lower()
+                    multiplier = {"s": 1, "m": 60, "h": 3600}.get(timing[-1:])
+                    try:
+                        delay = int(timing[:-1]) * multiplier if multiplier else 0
+                        if not separator or not second_separator or delay <= 0:
+                            raise ValueError
+                        reminder = reminder_scheduler.schedule_after(
+                            delay, title, message, reminder_events.put
+                        )
+                    except ValueError:
+                        print("(use: remind 10m|title|message; units are s, m, or h)")
+                    except RuntimeError as exc:
+                        print(f"(reminder unavailable: {exc})")
+                    else:
+                        print(f"(reminder {reminder.id} set for {timing})")
+                    continue
+
+                if line.lower() == "event automations":
+                    rules = event_automation.list_rules()
+                    if not rules:
+                        print("(no event automations)")
+                    for rule in rules:
+                        print(f"{rule.id}: {rule.event_type} -> {rule.title}")
+                    continue
+
+                if line.lower().startswith("remove event "):
+                    rule_id = line[len("remove event "):].strip()
+                    print("(event automation removed)" if event_automation.remove(rule_id)
+                          else "(event automation not found)")
+                    continue
+
+                if line.lower().startswith("on event "):
+                    event_type, first_separator, content = line[len("on event "):].partition("|")
+                    title, second_separator, message = content.partition("|")
+                    try:
+                        if not first_separator or not second_separator:
+                            raise ValueError
+                        rule = event_automation.add(event_type, title, message)
+                    except ValueError:
+                        print("(use: on event EventType|title|message)")
+                    else:
+                        print(f"(event automation {rule.id} added for {rule.event_type})")
+                    continue
+
+                if line.lower() == "idle automations":
+                    rules = idle_automation.list_rules()
+                    if not rules:
+                        print("(no idle automations)")
+                    for rule in rules:
+                        print(f"{rule.id}: after {rule.delay_seconds:g}s -> {rule.title}")
+                    continue
+
+                if line.lower().startswith("remove idle "):
+                    rule_id = line[len("remove idle "):].strip()
+                    print("(idle automation removed)" if idle_automation.remove(rule_id)
+                          else "(idle automation not found)")
+                    continue
+
+                if line.lower().startswith("when idle "):
+                    timing, first_separator, content = line[len("when idle "):].partition("|")
+                    title, second_separator, message = content.partition("|")
+                    timing = timing.strip().lower()
+                    multiplier = {"s": 1, "m": 60, "h": 3600}.get(timing[-1:])
+                    try:
+                        delay = int(timing[:-1]) * multiplier if multiplier else 0
+                        if not first_separator or not second_separator:
+                            raise ValueError
+                        rule = idle_automation.add(delay, title, message)
+                    except ValueError:
+                        print("(use: when idle 5m|title|message; units are s, m, or h)")
+                    else:
+                        print(f"(idle automation {rule.id} added for {timing})")
+                    continue
+
+                if line.lower() == "profile list":
+                    profiles = automation_profiles.list_profiles()
+                    if not profiles:
+                        print("(no workflow profiles)")
+                    for profile in profiles:
+                        print(f"{profile.name}: {len(profile.commands)} command(s)")
+                    continue
+
+                if line.lower() == "focus status":
+                    active_focus = focus_sessions.active
+                    if active_focus is None:
+                        print("(no active focus session)")
+                    else:
+                        remaining = focus_sessions.seconds_remaining()
+                        print(f"{active_focus.id}: {remaining}s remaining; {active_focus.goal or 'no goal set'}")
+                    continue
+
+                if line.lower() == "focus app":
+                    active_window = desktop.get_active_window()
+                    print(f"(active window: {active_window.title if active_window else 'unknown'})")
+                    continue
+
+                if line.lower() == "focus end":
+                    ended_session = focus_sessions.finish()
+                    if ended_session is None:
+                        print("(no active focus session)")
+                    else:
+                        desktop.notify("Focus session ended", ended_session.goal or "Session ended early.")
+                        print("(focus session ended)")
+                    continue
+
+                if line.lower().startswith("focus start "):
+                    timing, separator, goal = line[len("focus start "):].partition("|")
+                    timing = timing.strip().lower()
+                    multiplier = {"s": 1, "m": 60, "h": 3600}.get(timing[-1:])
+                    try:
+                        duration = int(timing[:-1]) * multiplier if multiplier else 0
+                        session = focus_sessions.start(duration, goal if separator else "")
+                    except ValueError as exc:
+                        print(f"(focus session unavailable: {exc})")
+                    else:
+                        desktop.notify("Focus session started", session.goal or f"{timing} focus timer")
+                        print(f"(focus session {session.id} started for {timing})")
+                    continue
+
+                if line.lower().startswith("profile delete "):
+                    profile_name = line[len("profile delete "):].strip()
+                    print("(profile deleted)" if automation_profiles.delete(profile_name)
+                          else "(profile not found)")
+                    continue
+
+                if line.lower().startswith("profile run "):
+                    profile_name = line[len("profile run "):].strip()
+                    try:
+                        profile_results = automation_profiles.run(profile_name, workflow.run)
+                    except KeyError:
+                        print("(profile not found)")
+                    else:
+                        for result in profile_results:
+                            for item in result.results:
+                                if item is not None:
+                                    print(item)
+                            if result.error:
+                                print(f"(profile stopped: {result.error})")
+                                break
+                    continue
+
+                if line.lower().startswith("profile save "):
+                    profile_name, separator, command_text = line[len("profile save "):].partition("|")
+                    try:
+                        if not separator:
+                            raise ValueError
+                        profile = automation_profiles.save(
+                            profile_name, tuple(command_text.split(";"))
+                        )
+                    except ValueError as exc:
+                        print(f"(invalid profile: {exc})")
+                    else:
+                        print(f"(profile {profile.name} saved with {len(profile.commands)} command(s))")
+                    continue
 
                 if line.lower() == "devices":
                     print("Input (microphone):")
@@ -221,13 +490,18 @@ def main() -> None:
                 core.set_state(SystemState.LISTENING)
                 core.publish(Event(type="UserRequested", source=source, payload={"text": line}))
 
+            suggestion = smart_suggestions.observe(line)
             result = workflow.run(line)
             for item in result.results:
                 if item is not None:
                     print(item)
             if result.error:
                 print(f"(failed: {result.error})")
+            if suggestion is not None:
+                print(f"(suggestion: {suggestion})")
     finally:
+        event_automation.close()
+        reminder_scheduler.close()
         if clap_listener is not None:
             clap_listener.stop()
         conversation.stop(timeout=1.0)

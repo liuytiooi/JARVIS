@@ -118,6 +118,19 @@ Examples
 
 ## Added
 
+- Added Automation slices for session-only countdown reminders, Core event
+  rules, idle behavior rules, and named sequential workflow profiles. Event
+  and idle notifications are delivered on the main thread; idle rules rearm
+  on new user activity. Repeated non-sensitive commands now prompt the user
+  to consider saving a workflow profile; the suggestion engine stores only
+  short command fingerprints in session memory.
+- Added the first Time Hacker Focus Session slice with a user-controlled
+  countdown, status, early end, optional goal, and completion notification.
+- Added active Windows window detection to Time Hacker. Title changes publish
+  local Core events and are not persisted.
+- Added a configurable distraction keyword check during active focus sessions.
+  It publishes a local event and gives one gentle notification without
+  blocking the detected application.
 - Added wake-word conversation mode with configurable aliases (`jarvis` and
   `자비스` by default), optional `Hey` greeting, follow-up speech, and idle
   timeout.

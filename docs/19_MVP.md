@@ -100,6 +100,8 @@ Foundation milestone.
   "cancel".
 - **Vision groundwork:** screen capture, cursor tracking, camera device selection, an OpenCV camera provider, and one-frame capture via the Workflow are implemented. Gesture cursor control has a tested controller layer; a real webcam and hand landmark detector are still needed for live interaction.
 - **AI Router first slice:** OpenAI, Anthropic, and Google text adapters are implemented. Explicit `ask public ...` requests use provider fallback; `ask council ...` gathers parallel opinions, synthesizes them, and reports a lexical agreement estimate. An OpenAI-compatible local endpoint can be configured as first choice and is required for `ask private ...`; private requests fail closed without it. Suno is not part of the text router.
+- **Automation first slice:** session-only countdown reminders, Core event rules, idle behavior rules, named sequential workflow profiles, and a repeated-command profile suggestion are implemented. Automation state is cleared when the app exits; field validation remains.
+- **Time Hacker groundwork:** a user-controlled focus countdown supports start, status, early end, and completion notification. Active Windows window title changes are published as local Core events. Configured distraction keywords can trigger one gentle notification during a focus session; applications are never blocked. Focus sessions and window history are not persisted, and window titles are not sent to AI providers.
 
 The CLI interaction loop and one-shot voice recognition are non-blocking for
 the desktop UI: terminal and SAPI recognition each wait on dedicated workers,

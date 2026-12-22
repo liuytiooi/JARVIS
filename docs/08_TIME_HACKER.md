@@ -8,6 +8,26 @@ Author: JARVIS Project
 
 # Time Hacker
 
+## Implementation Status (v0.1.x)
+
+The first Focus Session slice is implemented. The user can start one
+session-only countdown with an optional goal, check remaining time, end it
+early, and receive a desktop notification when it ends. It does not detect or
+block applications, mute notifications, or persist sessions across restarts.
+
+App Detection groundwork is also implemented. JARVIS polls the active Windows
+window title once per second and publishes `ActiveWindowChanged` only when the
+title changes. The title is held only as the current in-memory value and event
+payload; it is not saved or sent to an AI provider. `focus app` displays the
+current active window title on demand.
+
+Distraction Detection is implemented as a configurable keyword check against
+the active window title during a focus session. The default keywords are
+`youtube shorts`, `tiktok`, and `instagram reels`; override them with
+`time_hacker_distraction_keywords` in `config.json`. A matching title produces
+one gentle notification per window title and a local
+`PotentialDistractionDetected` event. It never blocks the application.
+
 > "People do not lose time.
 > They lose attention."
 

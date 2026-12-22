@@ -17,6 +17,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ai_provider_order": ["openai", "anthropic", "google"],
     "ai_local_base_url": "",
     "ai_local_model": "local-model",
+    "time_hacker_distraction_keywords": ["youtube shorts", "tiktok", "instagram reels"],
 }
 
 
